@@ -12,8 +12,10 @@
 
 const DEFAULT_SEARCH_PLACEHOLDER = 'Search timezones\u2026';
 
+// Shown with its current IANA name when the browser uses an old one
+// ("Asia/Calcutta" is shown as "Asia/Kolkata").
 function tzDisplayName(tz) {
-  return tz.replace(/_/g, ' ');
+  return currentTZName(tz).replace(/_/g, ' ');
 }
 
 function tzOffsetLabel(tz) {
@@ -49,9 +51,35 @@ function resolveTZName(tz) {
 
 const _popularTZ = new Set(POPULAR_TZ.map(resolveTZName));
 
+// ── Renamed zones ─────────────────────────────────────────────────────────────
+// IANA has renamed these zones, but browsers built on CLDR still list them
+// under the old names (Chrome lists "Asia/Calcutta", "Europe/Kiev"). Intl can
+// map a current name to the browser's old one but not back, so the current
+// names are listed here. Only those this browser actually spells differently
+// take effect; in a browser that already uses the new names nothing changes.
+const RENAMED_TZ = [
+  'Asia/Kolkata', 'Europe/Kyiv', 'Asia/Ho_Chi_Minh', 'Asia/Kathmandu', 'Asia/Yangon',
+  'Africa/Asmara', 'Atlantic/Faroe', 'America/Nuuk', 'Pacific/Chuuk', 'Pacific/Pohnpei',
+  'Pacific/Kanton', 'America/Atikokan', 'America/Argentina/Buenos_Aires',
+  'America/Argentina/Catamarca', 'America/Argentina/Cordoba', 'America/Argentina/Jujuy',
+  'America/Argentina/Mendoza', 'America/Indiana/Indianapolis',
+  'America/Kentucky/Louisville',
+];
+
+const _currentName = new Map();   // browser's name → current IANA name
+RENAMED_TZ.forEach(tz => {
+  const browserName = resolveTZName(tz);
+  if (browserName !== tz) _currentName.set(browserName, tz);
+});
+
+function currentTZName(tz) {
+  return _currentName.get(tz) || tz;
+}
+
 // Returns a score for how well an entry matches the typed `query` (already
 // normalised like entry.key: lower-case, "_" and "/" as spaces): 0 = hide,
 // higher = listed first. Equal scores keep the alphabetical order of the <select>.
+// A renamed zone is searchable by both names (entry.names); the better match counts.
 //
 // The whole part picks the tier, so a popular zone never jumps a tier. Within
 // a tier, half the fraction is how much of the matched name the query covers
@@ -59,16 +87,30 @@ const _popularTZ = new Set(POPULAR_TZ.map(resolveTZName));
 // is the popularity boost. An exact city name sits above everything.
 
 function scoreTZMatch(entry, query) {
-  const { key, city, offsetKey, popular } = entry;
+  const { names, offsetKey, popular } = entry;
   const withinTier = coverage => (coverage + (popular ? 1 : 0)) / 2;
 
-  if (city === query)         return 5;                                         // "chita" → Chita
-  if (city.startsWith(query)) return 4 + withinTier(query.length / city.length); // "chi" → Chicago
-  const word = key.split(' ').find(w => w.startsWith(query));
-  if (word)                   return 3 + withinTier(query.length / word.length); // "ame" → America/…
-  if (key.includes(query))    return 2 + withinTier(0);                          // "ork" → New York
+  const nameScore = ({ key, city }) => {
+    if (city === query)         return 5;                                         // "chita" → Chita
+    if (city.startsWith(query)) return 4 + withinTier(query.length / city.length); // "chi" → Chicago
+    const word = key.split(' ').find(w => w.startsWith(query));
+    if (word)                   return 3 + withinTier(query.length / word.length); // "ame" → America/…
+    if (key.includes(query))    return 2 + withinTier(0);                          // "ork" → New York
+    return 0;
+  };
+
+  const best = Math.max(...names.map(nameScore));
+  if (best) return best;
   if (offsetKey.startsWith(query)) return 1 + withinTier(0);                     // "utc+5:30" → Kolkata
   return 0;
+}
+
+// Search keys for one IANA name: the whole name and its city part.
+function searchNames(tz) {
+  return {
+    key:  normalizeQuery(tz),
+    city: normalizeQuery(tz.split('/').pop()),   // "new york", not "york"
+  };
 }
 
 function normalizeQuery(s) {
@@ -96,8 +138,9 @@ function initTZCombo(root) {
       .filter(o => o.value)
       .map(o => {
         const offset = tzOffsetLabel(o.value);
-        return { value: o.value, name: tzDisplayName(o.value), key: normalizeQuery(o.value),
-                 city: normalizeQuery(o.value.split('/').pop()),   // "new york", not "york"
+        const current = currentTZName(o.value);
+        const names   = current === o.value ? [o.value] : [current, o.value];
+        return { value: o.value, name: tzDisplayName(o.value), names: names.map(searchNames),
                  offset, offsetKey: offset.toLowerCase(),
                  popular: _popularTZ.has(resolveTZName(o.value)) };
       });
