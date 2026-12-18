@@ -23,18 +23,22 @@ function tzOffsetLabel(tz) {
 }
 
 // ── Search ranking ────────────────────────────────────────────────────────────
-// Returns a score for how well `tz` matches the typed `query` (both already
-// lower-cased, with "_" and "/" turned into spaces): 0 = hide, higher = listed
-// first. Equal scores keep the alphabetical order of the <select>.
+// Returns a score for how well an entry matches the typed `query` (already
+// normalised like entry.key: lower-case, "_" and "/" as spaces): 0 = hide,
+// higher = listed first. Equal scores keep the alphabetical order of the <select>.
+//
+// The whole part picks the tier; the fraction ranks within it by how much of
+// the matched name the query covers, so "lon" (half of "london", a quarter of
+// "longyearbyen") lists London first, and an exact city name scores highest.
 
-function scoreTZMatch(tz, query, offsetLabel) {
-  const words = tz.split(' ');
-  const city  = words[words.length - 1];
+function scoreTZMatch(entry, query) {
+  const { key, city, offsetKey } = entry;
 
-  if (city.startsWith(query))                 return 4;  // "lon" → London
-  if (words.some(w => w.startsWith(query)))   return 3;  // "ame" → America/…
-  if (tz.includes(query))                     return 2;  // "york" → New York
-  if (offsetLabel.startsWith(query))          return 1;  // "utc+5:30" → Kolkata
+  if (city.startsWith(query)) return 4 + query.length / city.length;  // "lon" → London
+  const word = key.split(' ').find(w => w.startsWith(query));
+  if (word)                   return 3 + query.length / word.length;  // "ame" → America/…
+  if (key.includes(query))    return 2;                               // "ork" → New York
+  if (offsetKey.startsWith(query)) return 1;                          // "utc+5:30" → Kolkata
   return 0;
 }
 
@@ -63,8 +67,9 @@ function initTZCombo(root) {
       .filter(o => o.value)
       .map(o => {
         const offset = tzOffsetLabel(o.value);
-        return { value: o.value, name: tzDisplayName(o.value), key: normalizeQuery(o.value), offset,
-                 offsetKey: offset.toLowerCase() };
+        return { value: o.value, name: tzDisplayName(o.value), key: normalizeQuery(o.value),
+                 city: normalizeQuery(o.value.split('/').pop()),   // "new york", not "york"
+                 offset, offsetKey: offset.toLowerCase() };
       });
   }
 
@@ -87,7 +92,7 @@ function initTZCombo(root) {
       shown = entries;
     } else {
       shown = entries
-        .map((e, i) => ({ e, i, s: scoreTZMatch(e.key, q, e.offsetKey) }))
+        .map((e, i) => ({ e, i, s: scoreTZMatch(e, q) }))
         .filter(r => r.s > 0)
         .sort((a, b) => b.s - a.s || a.i - b.i)
         .map(r => r.e);
