@@ -23,22 +23,51 @@ function tzOffsetLabel(tz) {
 }
 
 // ── Search ranking ────────────────────────────────────────────────────────────
+
+// Zones people look up most: major business and population centres. They rank
+// above lesser-known zones that match the same way ("chi" → Chicago before Chita).
+// Listed by current IANA name; aliases the browser uses ("Asia/Calcutta") are
+// resolved through Intl, so either spelling matches.
+const POPULAR_TZ = [
+  'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles',
+  'America/Phoenix', 'America/Anchorage', 'Pacific/Honolulu', 'America/Toronto',
+  'America/Vancouver', 'America/Mexico_City', 'America/Sao_Paulo',
+  'America/Argentina/Buenos_Aires', 'America/Bogota', 'America/Lima', 'America/Santiago',
+  'Europe/London', 'Europe/Dublin', 'Europe/Paris', 'Europe/Berlin', 'Europe/Madrid',
+  'Europe/Rome', 'Europe/Amsterdam', 'Europe/Zurich', 'Europe/Stockholm',
+  'Europe/Istanbul', 'Europe/Moscow', 'Africa/Cairo', 'Africa/Johannesburg',
+  'Africa/Lagos', 'Africa/Nairobi', 'Asia/Dubai', 'Asia/Kolkata', 'Asia/Singapore',
+  'Asia/Hong_Kong', 'Asia/Shanghai', 'Asia/Tokyo', 'Asia/Seoul', 'Asia/Jakarta',
+  'Asia/Bangkok', 'Asia/Manila', 'Australia/Sydney', 'Australia/Melbourne',
+  'Australia/Brisbane', 'Australia/Perth', 'Pacific/Auckland',
+];
+
+function resolveTZName(tz) {
+  try { return new Intl.DateTimeFormat('en-US', { timeZone: tz }).resolvedOptions().timeZone; }
+  catch (e) { return tz; }
+}
+
+const _popularTZ = new Set(POPULAR_TZ.map(resolveTZName));
+
 // Returns a score for how well an entry matches the typed `query` (already
 // normalised like entry.key: lower-case, "_" and "/" as spaces): 0 = hide,
 // higher = listed first. Equal scores keep the alphabetical order of the <select>.
 //
-// The whole part picks the tier; the fraction ranks within it by how much of
-// the matched name the query covers, so "lon" (half of "london", a quarter of
-// "longyearbyen") lists London first, and an exact city name scores highest.
+// The whole part picks the tier, so a popular zone never jumps a tier. Within
+// a tier, half the fraction is how much of the matched name the query covers
+// ("lon" is half of "london", a quarter of "longyearbyen") and the other half
+// is the popularity boost. An exact city name sits above everything.
 
 function scoreTZMatch(entry, query) {
-  const { key, city, offsetKey } = entry;
+  const { key, city, offsetKey, popular } = entry;
+  const withinTier = coverage => (coverage + (popular ? 1 : 0)) / 2;
 
-  if (city.startsWith(query)) return 4 + query.length / city.length;  // "lon" → London
+  if (city === query)         return 5;                                         // "chita" → Chita
+  if (city.startsWith(query)) return 4 + withinTier(query.length / city.length); // "chi" → Chicago
   const word = key.split(' ').find(w => w.startsWith(query));
-  if (word)                   return 3 + query.length / word.length;  // "ame" → America/…
-  if (key.includes(query))    return 2;                               // "ork" → New York
-  if (offsetKey.startsWith(query)) return 1;                          // "utc+5:30" → Kolkata
+  if (word)                   return 3 + withinTier(query.length / word.length); // "ame" → America/…
+  if (key.includes(query))    return 2 + withinTier(0);                          // "ork" → New York
+  if (offsetKey.startsWith(query)) return 1 + withinTier(0);                     // "utc+5:30" → Kolkata
   return 0;
 }
 
@@ -69,7 +98,8 @@ function initTZCombo(root) {
         const offset = tzOffsetLabel(o.value);
         return { value: o.value, name: tzDisplayName(o.value), key: normalizeQuery(o.value),
                  city: normalizeQuery(o.value.split('/').pop()),   // "new york", not "york"
-                 offset, offsetKey: offset.toLowerCase() };
+                 offset, offsetKey: offset.toLowerCase(),
+                 popular: _popularTZ.has(resolveTZName(o.value)) };
       });
   }
 
