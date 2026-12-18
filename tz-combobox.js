@@ -101,8 +101,20 @@ function scoreTZMatch(entry, query) {
 
   const best = Math.max(...names.map(nameScore));
   if (best) return best;
-  if (offsetKey.startsWith(query)) return 1 + withinTier(0);                     // "utc+5:30" → Kolkata
+  if (offsetMatches(offsetKey, query)) {                                          // "utc+5:30" → Kolkata
+    // Exact offset beats a longer one ("utc+5": UTC+5 before UTC+5:30), even popular ones.
+    return 1 + (offsetKey === query ? 0.5 : 0) + withinTier(0) / 2;
+  }
   return 0;
+}
+
+// Prefix match on an offset label that treats typed hours as complete: "utc+1"
+// finds UTC+1 but not UTC+10, while "utc+5" still finds UTC+5:30, "utc+5:3"
+// finds UTC+5:30 (minutes stay a plain prefix) and "utc+" finds all.
+function offsetMatches(offsetKey, query) {
+  if (!offsetKey.startsWith(query)) return false;
+  const typingHours = /[+-]\d+$/.test(query);
+  return !(typingHours && /\d/.test(offsetKey.charAt(query.length)));
 }
 
 // Search keys for one IANA name: the whole name and its city part.
