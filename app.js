@@ -347,10 +347,6 @@ let _timeChangeHandler = null;
 function setMode(mode) {
   const isMap = mode === 'map';
 
-  // Timezone field: hide dropdown row in map mode, show tz-tag instead
-  document.querySelectorAll('.tz-field').forEach(el => el.classList.toggle('hidden', isMap));
-  document.querySelectorAll('.map-tz-tag').forEach(el => el.classList.toggle('hidden', !isMap));
-
   // Show / hide map container and calculate button
   document.getElementById('map-container').classList.toggle('hidden', !isMap);
   document.getElementById('form-actions').classList.toggle('hidden', isMap);
@@ -372,6 +368,8 @@ function setMode(mode) {
     timeIds.forEach(id => document.getElementById(id).addEventListener('change', _timeChangeHandler));
     // initMapMode is defined in map.js (loaded after this file)
     if (typeof initMapMode === 'function') initMapMode();
+  } else if (typeof exitMapMode === 'function') {
+    exitMapMode();
   }
 }
 

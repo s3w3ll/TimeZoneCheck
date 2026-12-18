@@ -8,54 +8,52 @@
 </head>
 <body>
   <div class="container">
-    <h1>Time Zone Overlap Checker</h1>
+    <header class="app-header">
+      <h1>Time Zone Overlap Checker</h1>
 
-    <!-- Mode toggle -->
-    <div class="mode-toggle" role="group" aria-label="Input mode">
-      <button id="mode-form" class="mode-btn active" type="button">Dropdowns</button>
-      <button id="mode-map"  class="mode-btn"        type="button">World Map</button>
-    </div>
+      <!-- Mode toggle -->
+      <div class="mode-toggle" role="group" aria-label="Input mode">
+        <button id="mode-form" class="mode-btn active" type="button">Dropdowns</button>
+        <button id="mode-map"  class="mode-btn"        type="button">World Map</button>
+      </div>
+    </header>
 
     <div class="panels" id="form-panels">
       <!-- Home panel -->
       <div class="panel panel-tz1">
-        <h2>Home Timezone</h2>
-        <div class="field tz-field">
-          <label for="tz1">Timezone</label>
-          <select id="tz1" name="tz1"></select>
+        <h2><label for="tz1-search">Home Timezone</label></h2>
+        <!-- Searchable combobox; the hidden <select> stays the source of truth -->
+        <div class="tz-combo" data-select="tz1">
+          <input type="text" id="tz1-search" class="tz-combo-input" role="combobox"
+                 aria-autocomplete="list" aria-expanded="false" aria-controls="tz1-list"
+                 autocomplete="off" spellcheck="false">
+          <ul id="tz1-list" class="tz-combo-list hidden" role="listbox" aria-label="Home timezones"></ul>
         </div>
-        <!-- Shown only in map mode -->
-        <div class="map-tz-tag hidden" id="tz1-tag">Click map to select</div>
-        <div class="field-row">
-          <div class="field">
-            <label for="start1">Start</label>
-            <input type="time" id="start1" name="start1">
-          </div>
-          <div class="field">
-            <label for="end1">End</label>
-            <input type="time" id="end1" name="end1">
-          </div>
+        <select id="tz1" name="tz1" class="hidden" aria-hidden="true" tabindex="-1"></select>
+        <div class="hours-row">
+          <span class="hours-label">Hours</span>
+          <input type="time" id="start1" name="start1" aria-label="Home start time">
+          <span class="hours-sep" aria-hidden="true">&ndash;</span>
+          <input type="time" id="end1" name="end1" aria-label="Home end time">
         </div>
       </div>
 
       <!-- Away panel -->
       <div class="panel panel-tz2">
-        <h2>Away Timezone</h2>
-        <div class="field tz-field">
-          <label for="tz2">Timezone</label>
-          <select id="tz2" name="tz2"></select>
+        <h2><label for="tz2-search">Away Timezone</label></h2>
+        <!-- Searchable combobox; the hidden <select> stays the source of truth -->
+        <div class="tz-combo" data-select="tz2">
+          <input type="text" id="tz2-search" class="tz-combo-input" role="combobox"
+                 aria-autocomplete="list" aria-expanded="false" aria-controls="tz2-list"
+                 autocomplete="off" spellcheck="false">
+          <ul id="tz2-list" class="tz-combo-list hidden" role="listbox" aria-label="Away timezones"></ul>
         </div>
-        <!-- Shown only in map mode -->
-        <div class="map-tz-tag hidden" id="tz2-tag">Click map to select</div>
-        <div class="field-row">
-          <div class="field">
-            <label for="start2">Start</label>
-            <input type="time" id="start2" name="start2">
-          </div>
-          <div class="field">
-            <label for="end2">End</label>
-            <input type="time" id="end2" name="end2">
-          </div>
+        <select id="tz2" name="tz2" class="hidden" aria-hidden="true" tabindex="-1"></select>
+        <div class="hours-row">
+          <span class="hours-label">Hours</span>
+          <input type="time" id="start2" name="start2" aria-label="Away start time">
+          <span class="hours-sep" aria-hidden="true">&ndash;</span>
+          <input type="time" id="end2" name="end2" aria-label="Away end time">
         </div>
       </div>
     </div>
@@ -77,6 +75,7 @@
   <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
   <script src="app.js"></script>
+  <script src="tz-combobox.js"></script>
   <script src="map.js"></script>
 </body>
 </html>
